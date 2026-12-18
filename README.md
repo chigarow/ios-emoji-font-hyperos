@@ -90,7 +90,7 @@ adb devices -l
 adb push MiSansText-iOSEmoji-v5.ttf /sdcard/Download/
 ```
 
-4. Open **zFont 3 > Local import**, select the TTF, choose the **FONT** category rather than the emoji category, and apply it. Follow its prompts; a Mi Account prompt may appear on Global builds.
+4. Open **zFont 3 > Local import**, select the TTF, choose the **FONT** category rather than the emoji category, and tap apply. When the **Choose a Method** dialog appears, pick **Method 4 - Apply with new method**; this is the method that applies reliably on Global HyperOS builds. Follow its prompts; a Mi Account prompt may appear on Global builds.
 
 5. Verify the result using the checks below.
 
@@ -191,6 +191,7 @@ Replace the wrapper with one megabyte of random bytes, apply it, and observe whe
 - Pin ADB serials when more than one device is connected.
 - A `chmod` command can exit successfully while the listing still shows `rw-rw----`; this is harmless.
 - If the ADB connection is lost during a cache swap, stop. Do not mutate anything until the connection is restored.
+- In zFont 3, always apply through Method 4 (Apply with new method) on Global HyperOS builds; other methods route the file through the text-font pipeline.
 - Cache UUIDs are device-specific. Never copy a UUID from another device.
 
 ## Verification and Rollback
