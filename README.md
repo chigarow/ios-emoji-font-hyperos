@@ -71,6 +71,8 @@ ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0  MiSansText-iOS
 
 This is the simplest method.
 
+Install [zFont 3 from Google Play](https://play.google.com/store/apps/details?id=com.htetznaing.zfont2) (developer: Khun Htetz Naing). For the apply step, zFont 3 needs a file handler: [Shizuku Next](https://github.com/rushiranpise/Shizuku-Next/releases) (actively maintained fork; also works with [official Shizuku](https://shizuku.rikka.app/)). Start Shizuku through Wireless debugging pairing, then in zFont 3 open Settings > File Handler > Shizuku and grant the prompt (per the official guide at zfont.app/filehandler/shizuku). Turn Shizuku and developer options off after installing.
+
 1. Enable Developer options: open **Settings > About phone**, tap the OS version until developer mode is enabled. Then open **Settings > Additional settings > Developer options** and enable USB debugging and Wireless debugging.
 
 > [!NOTE]
@@ -90,7 +92,7 @@ adb devices -l
 adb push MiSansText-iOSEmoji-v5.ttf /sdcard/Download/
 ```
 
-4. Open **zFont 3 > Local import**, select the TTF, choose the **FONT** category rather than the emoji category, and tap apply. When the **Choose a Method** dialog appears, pick **Method 4 - Apply with new method**; this is the method that applies reliably on Global HyperOS builds. Follow its prompts; a Mi Account prompt may appear on Global builds.
+4. Open **zFont 3 > Local import**, select the TTF, choose the **FONT** category rather than the emoji category, and tap apply. When the **Choose a Method** dialog appears, pick **Method 4 - Apply with new method**; the developer recommends Method 4 for Xiaomi users whose fonts revert after a few hours, and it worked in our testing on Global HyperOS 1 and HyperOS 4. Follow its prompts; a Mi Account prompt may appear on Global builds.
 
 5. Verify the result using the checks below.
 
@@ -191,7 +193,7 @@ Replace the wrapper with one megabyte of random bytes, apply it, and observe whe
 - Pin ADB serials when more than one device is connected.
 - A `chmod` command can exit successfully while the listing still shows `rw-rw----`; this is harmless.
 - If the ADB connection is lost during a cache swap, stop. Do not mutate anything until the connection is restored.
-- In zFont 3, always apply through Method 4 (Apply with new method) on Global HyperOS builds; other methods route the file through the text-font pipeline.
+- In zFont 3 on Xiaomi, the developer recommends Method 4 (Apply with new method) when fonts revert after a few hours; Shizuku is the recommended file handler (zfont.app/filehandler/shizuku).
 - Cache UUIDs are device-specific. Never copy a UUID from another device.
 
 ## Verification and Rollback
@@ -247,6 +249,8 @@ No. Telegram can use its own bundled emoji assets. Use the Gboard emoji grid and
 - Apple iOS 26.4 emoji bitmaps via the MFFMEmoji Magisk module font community build.
 - MiSans metrics from Xiaomi's MiSans VF 230601.
 - Underline mechanism research from Skia `SkFontHost_FreeType.cpp` and FreeType `sfobjs.c` source audits.
+- zFont 3 by Khun Htetz Naing (play.google.com/store/apps/details?id=com.htetznaing.zfont2, zfont.app).
+- Shizuku Next by rushiranpise (github.com/rushiranpise/Shizuku-Next), fork of Shizuku by RikkaApps.
 
 > [!WARNING]
 > This font embeds Apple's emoji artwork for personal use on your own device. Do not redistribute it commercially.
