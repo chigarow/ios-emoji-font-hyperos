@@ -1,0 +1,251 @@
+# iOS Emoji Font for Xiaomi HyperOS
+
+One TTF gives a Xiaomi phone Apple-style emoji with healthy link underlines, without root. Two installation methods are supported: zFont 3 and a store-font cache swap through the Themes app. Tested on Mi 10 (HyperOS 1, Android 13) and Xiaomi 17 (HyperOS 4, Android 17), Global IDXM region.
+
+> [!NOTE]
+> This is an emoji-only theme font. System text, including Latin text and digits, intentionally falls back to the installed MiSans font.
+
+## The Problem
+
+An iOS-style emoji font placed directly in the theme font slot can break link underlines in WhatsApp and Telegram. The underline overlaps the text, and digits and spacing may look wrong.
+
+The root cause is recorded in the font tables and verified against Skia and FreeType source:
+
+- Apple-derived emoji fonts commonly set `post.underlinePosition` to `-1244` at `upem 2048`, about `-60.7%` of the em. Healthy text fonts are closer to `-7.3%`.
+- Skia passes this value through without clamping.
+- Some Apple-derived emoji fonts also map ASCII space, digits, `#`, and `*` with unusually large advances.
+- The theme slot font is first in Android font fallback. Its space and digit metrics can therefore win over system text.
+
+Store-bought "iOS emoji" fonts have shown the same problem. One tested store font was byte-identical to stock Noto Color Emoji and had the same underline metrics.
+
+## The Fix: This Font
+
+`MiSansText-iOSEmoji-v5.ttf` is an emoji-only bitmap font.
+
+```text
+SHA-256: ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0
+Size:    35,321,932 bytes
+```
+
+What it contains:
+
+- iOS 26.4 color emoji bitmaps using CBDT/CBLC, with one 109-pixel PNG strike.
+- `upem 2048`.
+- A cmap purged of 13 ASCII codepoints: `0x20`, `0x23`, `0x2A`, and `0x30` through `0x39`. Text therefore falls back to system MiSans instead of using this font.
+- `post.underlinePosition = -154` and `post.underlineThickness = 102`, scaled from MiSans values `-75` and `50` at `upem 1000`.
+- hhea and OS/2 vertical metrics matched to MiSans, with `usWeightClass 400`.
+
+> [!WARNING]
+> Keycap emoji such as `1️⃣` render as plain digits. This is an intentional trade-off of the ASCII purge.
+
+A useful discriminator is the face with bags under eyes, `U+1FAE9` (`🫩`). If it renders correctly, the active set includes the newer iOS emoji artwork.
+
+## Hard Constraints
+
+1. A single TTF cannot provide both scalable text and color emoji on Android 13+. FreeType clears the scalable flag whenever CBLC or CBDT table tags exist (`src/sfnt/sfobjs.c`). The stable design is therefore an emoji-only slot font plus system text fallback.
+2. The slot font is first in Minikin fallback. It must not map characters that normal text needs.
+3. Themes apply is a blind byte copy. It does not validate parsing or integrity. A successful apply toast is not proof that the intended font landed.
+4. Telegram can render its own bundled Apple emoji assets. Verify on system surfaces such as the Gboard emoji grid, Instagram, and system UI instead of relying on Telegram alone.
+5. `adb shell` cannot write `/data/system/theme/fonts` on these user builds because of SELinux. User-level apps can still write the Themes app's Android/data cache through FUSE.
+6. The font survived reboots and a major OTA from HyperOS 3 to 4. zFont entries survived the same OTA, although future themes or OS updates may revalidate theme data.
+
+## Quick Start
+
+1. Download `MiSansText-iOSEmoji-v5.ttf` from this repository.
+2. Confirm its hash:
+
+```bash
+shasum -a 256 MiSansText-iOSEmoji-v5.ttf
+```
+
+Expected output:
+
+```text
+ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0  MiSansText-iOSEmoji-v5.ttf
+```
+
+3. Use one of the installation methods below.
+4. Check the active slot hash and perform the visual verification described later.
+
+## Method 1: zFont 3
+
+This is the simplest method.
+
+1. Enable Developer options: open **Settings > About phone**, tap the OS version until developer mode is enabled. Then open **Settings > Additional settings > Developer options** and enable USB debugging and Wireless debugging.
+
+> [!NOTE]
+> Some banking applications react to developer mode or debugging. Disable developer options after installation if needed.
+
+2. Pair and connect wireless ADB from the computer:
+
+```bash
+adb pair <ip:port> <pairing-code>
+adb connect <ip:port>
+adb devices -l
+```
+
+3. Copy the font to the phone's Download folder:
+
+```bash
+adb push MiSansText-iOSEmoji-v5.ttf /sdcard/Download/
+```
+
+4. Open **zFont 3 > Local import**, select the TTF, choose the **FONT** category rather than the emoji category, and apply it. Follow its prompts; a Mi Account prompt may appear on Global builds.
+
+5. Verify the result using the checks below.
+
+6. To revert, use **zFont 3 > Reset Font**, or apply MiSans or Default from the Themes app.
+
+## Method 2: Themes Store-Font Wrapper Swap
+
+This method uses the Themes app without requiring zFont.
+
+The Themes app stores free fonts as `.mrc` cache files. These are bare TTF bytes. The procedure is:
+
+1. In Themes, download a free font whose preview letterforms are visually distinct from MiSans. You must be able to tell whether the wrapper font or the real font is active. Do not identify the wrapper by download order; downloads made close together can have the same timestamp.
+2. Connect to the phone with ADB and locate the wrapper cache entry:
+
+```text
+/storage/emulated/0/Android/data/com.android.thememanager/files/MIUI/theme/.data/content/fonts/<uuid>.mrc
+```
+
+3. Back up the wrapper before changing it:
+
+```bash
+adb pull /storage/emulated/0/Android/data/com.android.thememanager/files/MIUI/theme/.data/content/fonts/<uuid>.mrc wrapper-pristine.mrc
+shasum -a 256 wrapper-pristine.mrc
+```
+
+4. Replace that cache entry with the TTF:
+
+```bash
+adb push MiSansText-iOSEmoji-v5.ttf /storage/emulated/0/Android/data/com.android.thememanager/files/MIUI/theme/.data/content/fonts/<uuid>.mrc
+```
+
+5. Stop the Themes process so it does not retain stale cache data:
+
+```bash
+adb shell chmod 644 /storage/emulated/0/Android/data/com.android.thememanager/files/MIUI/theme/.data/content/fonts/<uuid>.mrc
+adb shell am force-stop com.android.thememanager
+```
+
+6. Open Themes and apply the wrapper entry. This can work offline because entitlement checks are local.
+
+7. Verify the slot hash and perform the visual checks below.
+
+To recover, re-apply any valid theme entry such as MiSans or Default. Restore the wrapper backup only if you also want the original wrapper font back.
+
+> [!IMPORTANT]
+> Always verify the active slot after applying. The Themes success toast alone is not reliable evidence.
+
+## Coding-Agent Runbook
+
+Use this deterministic sequence when automating installation.
+
+**Preflight**
+
+- ADB is available.
+- Wireless debugging is enabled and paired.
+- The TTF hash is `ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0`.
+
+**Steps and pass criteria**
+
+1. Run `adb devices -l`. Confirm exactly one target device, or pin every command with `-s <serial>`.
+2. Record the baseline slot and back it up:
+
+```bash
+adb shell sha256sum /data/system/theme/fonts/Roboto-Regular.ttf
+adb pull /data/system/theme/fonts/Roboto-Regular.ttf baseline-slot.ttf
+```
+
+3. Inventory the Themes cache. Hash every `.mrc` entry and identify the wrapper by its download and visual identity:
+
+```bash
+adb shell ls -la /storage/emulated/0/Android/data/com.android.thememanager/files/MIUI/theme/.data/content/fonts/
+adb shell sha256sum /storage/emulated/0/Android/data/com.android.thememanager/files/MIUI/theme/.data/content/fonts/*.mrc
+```
+
+If a Themes UI entry has no cache file, applying it may trigger a re-download that overwrites swapped bytes. Download its content first.
+
+4. Pull and hash the wrapper backup. Verify it before editing.
+5. Push the TTF over the wrapper cache entry. Read the resulting SHA-256 and stop if it does not match the TTF hash.
+6. Run the `chmod` and force-stop commands from Method 2, then re-read the cache SHA-256.
+7. Ask the user to apply the wrapper entry in Themes. Do not treat the success toast as proof.
+8. Verify the slot hash. Then check the visual gates:
+
+```bash
+adb shell sha256sum /data/system/theme/fonts/Roboto-Regular.ttf
+```
+
+The slot hash must equal `ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0`. Also confirm Apple-style emoji in the Gboard emoji grid, a link underline below rather than through text in WhatsApp or Telegram, and normal-width digits.
+
+9. Re-check the slot after a two-hour soak and after one reboot.
+
+**Optional negative test**
+
+Replace the wrapper with one megabyte of random bytes, apply it, and observe whether Themes reports success while the slot contains garbage. The system should degrade safely: text falls back to MiSans and emoji to Noto. Restore the wrapper by applying a valid theme entry.
+
+**Gotchas**
+
+- Identify the wrapper visually, not by timestamp.
+- Pin ADB serials when more than one device is connected.
+- A `chmod` command can exit successfully while the listing still shows `rw-rw----`; this is harmless.
+- If the ADB connection is lost during a cache swap, stop. Do not mutate anything until the connection is restored.
+- Cache UUIDs are device-specific. Never copy a UUID from another device.
+
+## Verification and Rollback
+
+The authoritative check is the active slot file:
+
+```bash
+adb shell sha256sum /data/system/theme/fonts/Roboto-Regular.ttf
+```
+
+For this release, expect:
+
+```text
+ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0
+```
+
+Visual checks:
+
+- Gboard's emoji grid uses the Apple-style bitmap set.
+- WhatsApp and Telegram link underlines sit below the text, not through it.
+- Digits use normal text width and render through system MiSans.
+
+Rollback is one theme apply away. Apply MiSans or Default in Themes to restore the original slot font. If you kept the wrapper backup, restore those cache bytes as well.
+
+## FAQ
+
+**Why do other iOS fonts break underlines?**
+
+Apple-derived fonts often carry the extreme `post.underlinePosition` value described above, and the Android text stack does not clamp it for this theme path.
+
+**Is the installation permanent?**
+
+The font survived reboots and a major HyperOS OTA. Themes revalidation could theoretically revert swapped bytes, so verify the slot after updates. Offline apply, a two-hour soak, reboot, and a negative test passed on the tested devices.
+
+**Is root required?**
+
+No. Both methods operate in user space.
+
+**Can text and emoji share one TTF on modern Android?**
+
+Not reliably on Android 13+. The FreeType CBLC/CBDT rule disables scalable outlines, while Android's theme fallback expects the slot font to be text-safe. An emoji-only slot font with system MiSans fallback is the stable design.
+
+**Will banking apps complain?**
+
+They may react to developer mode or USB debugging rather than the font itself. Disable developer options after installation.
+
+**Does Telegram prove the emoji font works?**
+
+No. Telegram can use its own bundled emoji assets. Use the Gboard emoji grid and system applications as additional checks.
+
+## Credits
+
+- Apple iOS 26.4 emoji bitmaps via the MFFMEmoji Magisk module font community build.
+- MiSans metrics from Xiaomi's MiSans VF 230601.
+- Underline mechanism research from Skia `SkFontHost_FreeType.cpp` and FreeType `sfobjs.c` source audits.
+
+> [!WARNING]
+> This font embeds Apple's emoji artwork for personal use on your own device. Do not redistribute it commercially.
