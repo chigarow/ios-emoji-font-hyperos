@@ -7,7 +7,7 @@ One TTF gives a Xiaomi phone Apple-style emoji with healthy link underlines, wit
 
 ## The Problem
 
-An iOS-style emoji font placed directly in the theme font slot can break link underlines in WhatsApp and Telegram. The underline overlaps the text, and digits and spacing may look wrong.
+An iOS-style emoji font placed directly in the theme font slot can break link underlines in any app that renders hyperlinks (WhatsApp, Telegram, browsers, chat and note apps, and most other major apps). The underline overlaps the text, and digits and spacing may look wrong.
 
 The root cause is recorded in the font tables and verified against Skia and FreeType source:
 
@@ -177,7 +177,7 @@ If a Themes UI entry has no cache file, applying it may trigger a re-download th
 adb shell sha256sum /data/system/theme/fonts/Roboto-Regular.ttf
 ```
 
-The slot hash must equal `ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0`. Also confirm Apple-style emoji in the Gboard emoji grid, a link underline below rather than through text in WhatsApp or Telegram, and normal-width digits.
+The slot hash must equal `ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0`. Also confirm Apple-style emoji in the Gboard emoji grid, a link underline below rather than through text in any hyperlink-rendering app, and normal-width digits.
 
 9. Re-check the slot after a two-hour soak and after one reboot.
 
@@ -210,7 +210,7 @@ ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0
 Visual checks:
 
 - Gboard's emoji grid uses the Apple-style bitmap set.
-- WhatsApp and Telegram link underlines sit below the text, not through it.
+- Link underlines sit below the text, not through it, in any app that renders hyperlinks (WhatsApp, Telegram, browsers, and similar).
 - Digits use normal text width and render through system MiSans.
 
 Rollback is one theme apply away. Apply MiSans or Default in Themes to restore the original slot font. If you kept the wrapper backup, restore those cache bytes as well.
