@@ -47,8 +47,8 @@ A useful discriminator is the face with bags under eyes, `U+1FAE9` (`🫩`). If 
 3. Themes apply is a blind byte copy. It does not validate parsing or integrity. A successful apply toast is not proof that the intended font landed.
 4. Telegram can render its own bundled Apple emoji assets. Verify on system surfaces such as the Gboard emoji grid, Instagram, and system UI instead of relying on Telegram alone.
 5. `adb shell` cannot write `/data/system/theme/fonts` on these user builds because of SELinux. User-level apps can still write the Themes app's Android/data cache through FUSE.
-6. On Xiaomi 17 (HyperOS 4) the font survived reboots and a major OTA from HyperOS 3 to 4. zFont entries survived the same OTA, although future themes or OS updates may revalidate theme data.
-7. On Mi 10 (HyperOS 1) MIUI runs a repeating ~2-hour `CHECK_TIME_UP` broadcast; when the slot font fails DRM validation the theme font slot is wiped. With Zyper active the broadcast is aborted; without it, re-apply the theme after a wipe.
+6. On Xiaomi 17 (HyperOS 4) the font survived reboots and a major OTA from HyperOS 3 to 4, then reverted on its own after a few days (user-reported; developer options stayed off after installation, so not captured with adb). Do not assume any build is exempt from reversion.
+7. On Mi 10 (HyperOS 1) MIUI revalidates the theme font slot on a repeating ~2-hour `CHECK_TIME_UP` broadcast; when the slot font fails DRM validation the slot is wiped. With Zyper active the broadcast is aborted; without it, re-apply the theme after a wipe.
 
 ## Quick Start
 
@@ -65,7 +65,7 @@ Expected output:
 ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0  MiSansText-iOSEmoji-v5.ttf
 ```
 
-3. Use one of the installation methods below. On builds where the font reverts on its own (for example Mi 10, HyperOS 1), also set up Zyper (see Keeping the Font Applied: Zyper).
+3. Use one of the installation methods below. Both tested builds can revert the font on their own: Zyper is required on Mi 10 (HyperOS 1) and precautionary on Xiaomi 17 (HyperOS 4), where its effect is unverified (see Keeping the Font Applied: Zyper).
 4. Check the active slot hash and perform the visual verification described later.
 
 ## Method 1: zFont 3
@@ -93,7 +93,7 @@ adb devices -l
 adb push MiSansText-iOSEmoji-v5.ttf /sdcard/Download/
 ```
 
-4. Open **zFont 3 > Local import**, select the TTF, choose the **FONT** category rather than the emoji category, and tap apply. When the **Choose a Method** dialog appears, pick **Method 4 - Apply with new method**; the developer recommends Method 4 for Xiaomi users whose fonts revert after a few hours. It applied the font on Global HyperOS 1 and HyperOS 4 in our tests; on HyperOS 1 the slot is still subject to the periodic ~2-hour theme-rights sweep (see Keeping the Font Applied: Zyper). Follow its prompts; a Mi Account prompt may appear on Global builds.
+4. Open **zFont 3 > Local import**, select the TTF, choose the **FONT** category rather than the emoji category, and tap apply. When the **Choose a Method** dialog appears, pick **Method 4 - Apply with new method**; the developer recommends Method 4 for Xiaomi users whose fonts revert after a few hours. It applied the font on Global HyperOS 1 and HyperOS 4 in our tests; both tested builds can revert on their own (see Keeping the Font Applied: Zyper). Follow its prompts; a Mi Account prompt may appear on Global builds.
 
 5. Verify the result using the checks below.
 
@@ -138,20 +138,22 @@ adb shell am force-stop com.android.thememanager
 
 To recover, re-apply any valid theme entry such as MiSans or Default. Restore the wrapper backup only if you also want the original wrapper font back.
 
-On builds where the slot reverts on its own (Mi 10, HyperOS 1), keep Zyper active (see Keeping the Font Applied: Zyper).
+On both tested builds the applied font can revert; keep Zyper active (required on Mi 10, precautionary on Xiaomi 17; see Keeping the Font Applied: Zyper).
 
 > [!IMPORTANT]
 > Always verify the active slot after applying. The Themes success toast alone is not reliable evidence.
 
 ## Keeping the Font Applied: Zyper (when the font reverts)
 
-Zyper is not an installation method. It is a companion app that keeps an applied theme font from being wiped, needed only on builds that revert on their own (for example Mi 10, HyperOS 1).
+Zyper is not an installation method. It is a companion app that keeps an applied theme font from being wiped. It is required on Mi 10 (HyperOS 1); on Xiaomi 17 (HyperOS 4) its effect is unverified, so treat it as a precaution. It needs no developer options or ADB.
 
-On some builds MIUI runs a repeating ~2-hour alarm broadcast (`miui.intent.action.CHECK_TIME_UP`). When the slot font fails theme-rights validation, `ThemeReceiver` resets the theme and wipes `/data/system/theme/fonts/`; emoji fall back to stock Noto Color Emoji.
+On Mi 10 (HyperOS 1) MIUI runs a repeating ~2-hour alarm broadcast (`miui.intent.action.CHECK_TIME_UP`). When the slot font fails theme-rights validation, `ThemeReceiver` resets the theme and wipes `/data/system/theme/fonts/`; emoji fall back to stock Noto Color Emoji.
 
 [Zyper: for HyperOS & MIUI](https://play.google.com/store/apps/details?id=com.htetz.zyper) by Khun Htetz Naing (same developer as zFont 3, package `com.htetz.zyper`) runs a foreground service that aborts that broadcast, so the sweep never runs.
 
 Verified on Mi 10 (HyperOS 1, Android 13): with Zyper active, four consecutive broadcasts over ~6 hours were aborted (`ZyperLogger: Aborted - Success`) and the slot file kept the v5 bytes (slot SHA-1 `10197cdc...`, matching `MiSansText-iOSEmoji-v5.ttf`, SHA-256 `ea98cdb3...`).
+
+User-reported: Xiaomi 17 (HyperOS 4) also reverted the applied font on its own after a few days, after surviving reboots and a HyperOS 3 to 4 OTA. Its mechanism was not captured because developer options stayed off after installation, so Zyper's effect on it is unverified.
 
 Setup:
 
@@ -162,7 +164,7 @@ Setup:
 Notes:
 
 - Do not press "Apply MTZ" inside Zyper. It is an optional shortcut for newer Themes builds only; on HyperOS 1 it force-closes the app because it launches `com.android.thememanager/.ApplyThemeForScreenshot`, an activity missing on that build (`ActivityNotFoundException`). Apply themes in the Themes app as usual.
-- Not needed everywhere. The Xiaomi 17 (HyperOS 4) has kept the font applied through reboots and a HyperOS 3 to 4 OTA without Zyper. Use Zyper where the font reverts on its own.
+- Treat Zyper as precautionary on Xiaomi 17 (see above). Do not assume any build is exempt from reversion.
 - If the service is killed (force stop, reboot without autostart, battery optimization), the next broadcast wipes the slot. First make Zyper Active again (complete the checklist, confirm the notification), then re-apply the theme in Themes, then re-check the slot hash.
 - Checks: `adb shell dumpsys activity services com.htetz.zyper` should list `ZyperService` with `isForeground=true`; `adb shell dumpsys deviceidle whitelist | grep zyper` should list `user,com.htetz.zyper`.
 
@@ -175,7 +177,7 @@ Use this deterministic sequence when automating installation.
 - ADB is available.
 - Wireless debugging is enabled and paired.
 - The TTF hash is `ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0`.
-- On a build known to revert on its own (for example Mi 10, HyperOS 1), Zyper must be set up before applying: install Zyper from Google Play, ask the user to complete its checklist, then confirm `adb shell dumpsys activity services com.htetz.zyper` lists `ZyperService` with `isForeground=true` and `adb shell dumpsys deviceidle whitelist | grep zyper` lists `user,com.htetz.zyper`.
+- On both tested builds (Mi 10 HyperOS 1, Xiaomi 17 HyperOS 4), set up Zyper before applying (required on Mi 10; precautionary on Xiaomi 17, where its effect is unverified): install Zyper from Google Play, ask the user to complete its checklist, then confirm `adb shell dumpsys activity services com.htetz.zyper` lists `ZyperService` with `isForeground=true` and `adb shell dumpsys deviceidle whitelist | grep zyper` lists `user,com.htetz.zyper`.
 
 **Steps and pass criteria**
 
@@ -208,7 +210,7 @@ adb shell sha256sum /data/system/theme/fonts/Roboto-Regular.ttf
 
 The slot hash must equal `ea98cdb3e4a7b0e886d15cdaadfa276bf45c9202c34275fb2297a79e1c646ca0`. Also confirm Apple-style emoji in the Gboard emoji grid, a link underline below rather than through text in any hyperlink-rendering app, and normal-width digits.
 
-9. Re-check the slot after a two-hour soak and after one reboot. On builds that revert on their own (Mi 10, HyperOS 1), the Zyper service must stay active through both.
+9. Re-check the slot after a two-hour soak and after one reboot. On both tested builds, keep the Zyper service active through the soak and the reboot (on Xiaomi 17 this is precautionary).
 
 **Optional negative test**
 
@@ -222,7 +224,7 @@ Replace the wrapper with one megabyte of random bytes, apply it, and observe whe
 - If the ADB connection is lost during a cache swap, stop. Do not mutate anything until the connection is restored.
 - In zFont 3 on Xiaomi, the developer recommends Method 4 (Apply with new method) when fonts revert after a few hours; Shizuku is the recommended file handler (zfont.app/filehandler/shizuku).
 - Cache UUIDs are device-specific. Never copy a UUID from another device.
-- On builds that revert on their own (Mi 10, HyperOS 1), Zyper must stay active (foreground service, battery whitelist, autostart). Never tap "Apply MTZ" in Zyper; it crashes on HyperOS 1.
+- Keep Zyper active on builds where the font reverts (required on Mi 10; precautionary on Xiaomi 17): foreground service, battery whitelist, autostart. Never tap "Apply MTZ" in Zyper; it crashes on HyperOS 1.
 
 ## Verification and Rollback
 
@@ -254,7 +256,7 @@ Apple-derived fonts often carry the extreme `post.underlinePosition` value descr
 
 **Is the installation permanent?**
 
-On Xiaomi 17 (HyperOS 4) the font survived reboots and a major HyperOS OTA. On Mi 10 (HyperOS 1) MIUI wipes the theme font slot on a repeating ~2-hour `CHECK_TIME_UP` broadcast unless Zyper is active to abort it. Re-verify the slot after updates and reboots.
+Not by itself. Mi 10 (HyperOS 1) wipes the theme font slot on a repeating ~2-hour `CHECK_TIME_UP` broadcast unless Zyper is active to abort it. The Xiaomi 17 (HyperOS 4) also reverted on its own after a few days. Its mechanism was not captured, so Zyper's effect on it is unverified. Re-verify the slot after updates and reboots.
 
 **Is root required?**
 
